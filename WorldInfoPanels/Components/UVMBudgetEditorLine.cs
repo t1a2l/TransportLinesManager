@@ -3,6 +3,7 @@ using TransportLinesManager.Data.Base;
 using TransportLinesManager.Data.Extensions;
 using TransportLinesManager.Utils;
 using TransportLinesManager.WorldInfoPanels.Tabs;
+using UnityEngine;
 
 namespace TransportLinesManager.WorldInfoPanels.Components
 {
@@ -13,9 +14,10 @@ namespace TransportLinesManager.WorldInfoPanels.Components
         protected override void ExtraOnFillData(ref TransportLine t)
         {
             float stepsize = UVMBudgetConfigTab.IsAbsoluteValue() ? TLMLineUtils.CalculateBudgetForEachVehicle(t.Info, t.m_totalLength) * 100f : 5f;
-            m_valueSlider.maxValue = UVMBudgetConfigTab.IsAbsoluteValue() ? stepsize * 50 : 500f;
-            m_valueSlider.value = Entry.Value;
+            // never clamp a stored budget: on short lines one vehicle can be several hundred percent
+            m_valueSlider.maxValue = Mathf.Max(UVMBudgetConfigTab.IsAbsoluteValue() ? stepsize * 50 : 500f, Entry.Value);
             m_valueSlider.stepSize = stepsize;
+            m_valueSlider.value = Entry.Value;
         }
 
         public static void EnsureTemplate() => EnsureTemplate(BUDGET_LINE_TEMPLATE);

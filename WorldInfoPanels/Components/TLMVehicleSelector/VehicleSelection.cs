@@ -355,6 +355,7 @@ namespace TransportLinesManager.WorldInfoPanels.Components.TLMVehicleSelector
             else
             {
                 GetAssetExtension().RemoveAssetFromLine(CurrentLine, assetName);
+                TLMVehicleUtils.QueueRemoveUnwantedVehicles(CurrentLine);
             }
 
             Refresh();
@@ -466,6 +467,7 @@ namespace TransportLinesManager.WorldInfoPanels.Components.TLMVehicleSelector
                 {
                     extension.RemoveAssetFromLine(CurrentLine, vehicle.name);
                 }
+                TLMVehicleUtils.QueueRemoveUnwantedVehicles(CurrentLine);
             }
             
             Refresh();

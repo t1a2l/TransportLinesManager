@@ -104,49 +104,74 @@ namespace TransportLinesManager.Utils
 
         public static void RemoveAllUnwantedVehicles()
         {
-            VehicleManager vm = Singleton<VehicleManager>.instance;
             for (ushort lineId = 1; lineId < Singleton<TransportManager>.instance.m_lines.m_size; lineId++)
             {
-                if ((Singleton<TransportManager>.instance.m_lines.m_buffer[lineId].m_flags & TransportLine.Flags.Created) != TransportLine.Flags.None)
+                RemoveUnwantedVehicles(lineId);
+            }
+        }
+
+        // Safe to call from the UI thread: the removal runs on the simulation thread.
+        public static void QueueRemoveUnwantedVehicles(ushort lineId)
+        {
+            if (lineId == 0)
+            {
+                return;
+            }
+            Singleton<SimulationManager>.instance.AddAction(() => RemoveUnwantedVehicles(lineId));
+        }
+
+        public static void QueueRemoveAllUnwantedVehicles() => Singleton<SimulationManager>.instance.AddAction(RemoveAllUnwantedVehicles);
+
+        public static void RemoveUnwantedVehicles(ushort lineId)
+        {
+            VehicleManager vm = Singleton<VehicleManager>.instance;
+            if ((Singleton<TransportManager>.instance.m_lines.m_buffer[lineId].m_flags & TransportLine.Flags.Created) == TransportLine.Flags.None)
+            {
+                return;
+            }
+
+            IBasicExtension extension = TLMLineUtils.GetEffectiveExtensionForLine(lineId);
+            ref TransportLine tl = ref Singleton<TransportManager>.instance.m_lines.m_buffer[lineId];
+            List<TransportAsset> modelList = extension.GetAssetTransportListForLine(lineId);
+
+            if (TransportLinesManagerMod.DebugMode)
+            {
+                LogUtils.DoLog("removeAllUnwantedVehicles: models found: {0}", modelList == null ? "?!?" : modelList.Count.ToString());
+            }
+
+            if (modelList == null || modelList.Count == 0)
+            {
+                return;
+            }
+
+            var vehiclesToRemove = new Dictionary<ushort, VehicleInfo>();
+            for (int i = 0; i < tl.CountVehicles(lineId); i++)
+            {
+                ushort vehicle = tl.GetVehicle(i);
+                if (vehicle != 0)
                 {
-                    IBasicExtension extension = TLMLineUtils.GetEffectiveExtensionForLine(lineId);
-                    ref TransportLine tl = ref Singleton<TransportManager>.instance.m_lines.m_buffer[lineId];
-                    List<TransportAsset> modelList = extension.GetAssetTransportListForLine(lineId);
-
-                    if (TransportLinesManagerMod.DebugMode)
+                    VehicleInfo info2 = vm.m_vehicles.m_buffer[vehicle].Info;
+                    if (info2 != null && !modelList.Any(item => item.name == info2.name))
                     {
-                        LogUtils.DoLog("removeAllUnwantedVehicles: models found: {0}", modelList == null ? "?!?" : modelList.Count.ToString());
+                        vehiclesToRemove[vehicle] = info2;
                     }
-
-                    if (modelList.Count > 0)
-                    {
-                        var vehiclesToRemove = new Dictionary<ushort, VehicleInfo>();
-                        for (int i = 0; i < tl.CountVehicles(lineId); i++)
-                        {
-                            ushort vehicle = tl.GetVehicle(i);
-                            if (vehicle != 0)
-                            {
-                                VehicleInfo info2 = vm.m_vehicles.m_buffer[vehicle].Info;
-                                if (!modelList.Any(item => item.name == info2.name))
-                                {
-                                    vehiclesToRemove[vehicle] = info2;
-                                }
-                            }
-                        }
-                        foreach (KeyValuePair<ushort, VehicleInfo> item in vehiclesToRemove)
-                        {
-                            if (item.Value.m_vehicleAI is BusAI && !TLMBaseConfigXML.Instance.BusLinesUseSoftDespawn)
-                            {
-                                var info = extension.GetAModel(lineId);
-                                VehicleUtils.ReplaceVehicleModel(item.Key, info);
-                                extension.EditVehicleUsedCount(lineId, info.name, "Add");
-                            }
-                            else
-                            {
-                                DoSoftDespawn(item.Key, ref vm.m_vehicles.m_buffer[item.Key]);
-                            }
-                        }
-                    }
+                }
+            }
+            foreach (KeyValuePair<ushort, VehicleInfo> item in vehiclesToRemove)
+            {
+                VehicleInfo info = null;
+                if (item.Value.m_vehicleAI is BusAI && !TLMBaseConfigXML.Instance.BusLinesUseSoftDespawn)
+                {
+                    info = extension.GetAModel(lineId);
+                }
+                if (info != null)
+                {
+                    VehicleUtils.ReplaceVehicleModel(item.Key, info);
+                    extension.EditVehicleUsedCount(lineId, info.name, "Add");
+                }
+                else
+                {
+                    DoSoftDespawn(item.Key, ref vm.m_vehicles.m_buffer[item.Key]);
                 }
             }
         }

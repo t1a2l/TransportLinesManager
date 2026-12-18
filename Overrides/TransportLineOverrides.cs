@@ -5,6 +5,7 @@ using Commons.Utils;
 using Commons.Utils.UtilitiesClasses;
 using TransportLinesManager.Data.Tsd;
 using TransportLinesManager.Data.DataContainers;
+using TransportLinesManager.Data.Extensions;
 using TransportLinesManager.Data.Managers;
 using TransportLinesManager.Utils;
 using System;
@@ -304,7 +305,30 @@ namespace TransportLinesManager.Overrides
                 }
                 t.m_totalLength = lineLength;
             }
-            return TLMLineUtils.ProjectTargetVehicleCount(t.Info, lineLength, TLMLineUtils.GetEffectiveBudget(lineId));
+            int target = TLMLineUtils.ProjectTargetVehicleCount(t.Info, lineLength, TLMLineUtils.GetEffectiveBudget(lineId));
+            return CapTargetToAssignedCounts(lineId, target);
+        }
+
+        // In count mode only assigned vehicles may run (CheckDespawn removes the rest),
+        // so the target can't be higher than the counts assigned for the current budget slot.
+        private static int CapTargetToAssignedCounts(ushort lineId, int target)
+        {
+            var lineExt = TLMTransportLineExtension.Instance;
+            if (!lineExt.IsUsingCustomConfig(lineId) || !lineExt.IsDisplayAbsoluteValues(lineId))
+            {
+                return target;
+            }
+
+            var assets = lineExt.GetAssetTransportListForLine(lineId);
+            if (assets == null || assets.Count == 0)
+            {
+                return target;
+            }
+
+            int slotIndex = lineExt.GetActiveBudgetEntries(lineId).GetAtHourExact(TLMLineUtils.ReferenceTimer).Second;
+            string key = (slotIndex < 0 ? 0 : slotIndex).ToString();
+            int assigned = assets.Sum(a => a.count != null && a.count.TryGetValue(key, out var ce) && ce != null ? ce.TotalCount : 0);
+            return Math.Min(target, assigned);
         }
 
     }

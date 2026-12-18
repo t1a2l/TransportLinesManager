@@ -268,6 +268,7 @@ namespace TransportLinesManager.UI
             bool hasPrefix = TLMPrefixesUtils.HasPrefix(tsd.GetTransportInfoLocal());
 
             //TLMUtils.doLog("prefixIncrement = " + prefixIncrementVal + "| num = " + num);
+            int guard = 0;
             while (((num + 1) & 0xFFFF) == 0 || TLMLineUtils.IsLineNumberAlredyInUse((num + 1) & 0xFFFF, tsd, 0))
             {
                 if (!hasPrefix || !prefixIncrementVal)
@@ -276,13 +277,18 @@ namespace TransportLinesManager.UI
                 }
                 else
                 {
+                    // next prefix; line numbers stop at 65535, so prefix 65 wraps back to 0
                     num++;
                     num /= 1000;
                     num++;
-                    num &= 0x4F;
+                    num %= 66;
                     num *= 1000;
                     num--;
-
+                }
+                if (++guard > 0x10000)
+                {
+                    LogUtils.DoErrorLog("IncrementNumber: no free line number found for {0}", tsd);
+                    break;
                 }
             }
 

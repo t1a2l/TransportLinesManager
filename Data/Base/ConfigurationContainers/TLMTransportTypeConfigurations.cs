@@ -332,8 +332,13 @@ namespace TransportLinesManager.Data.Base.ConfigurationContainers
                 {
                     if (string.IsNullOrEmpty(modelName))
                     {
-                        LogUtils.DoErrorLog($"GetAModel: GetModelByPercentageOrCount returned null model name for line {lineId} — breaking to avoid infinite loop");
-                        break;
+                        // No asset is eligible in the current slot (quotas used or no entry for this slot):
+                        // spawn a random asset from the line list instead of blocking the depot.
+                        info = VehicleUtils.GetRandomModel(assetTransportList.Select(a => a.name), out modelName);
+                        if (info != null || string.IsNullOrEmpty(modelName))
+                        {
+                            break;
+                        }
                     }
                     ExtensionStaticExtensionMethods.RemoveAssetFromLine(this, lineId, modelName);
                     assetTransportList = ExtensionStaticExtensionMethods.GetAssetTransportListForLine(this, lineId);

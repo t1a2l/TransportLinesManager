@@ -377,7 +377,7 @@ namespace TransportLinesManager.WorldInfoPanels.Tabs
         private void CreateButtons()
         {
             var removeUndesired = ConfigureActionButton(MainPanel, CommonsSpriteNames.RemoveUnwantedIcon);
-            removeUndesired.eventClick += (component, eventParam) => TLMVehicleUtils.RemoveAllUnwantedVehicles();
+            removeUndesired.eventClick += (component, eventParam) => TLMVehicleUtils.QueueRemoveAllUnwantedVehicles();
 
             m_copyButton = ConfigureActionButton(MainPanel, CommonsSpriteNames.Copy);
             m_copyButton.eventClick += (x, y) => ActionCopy();
