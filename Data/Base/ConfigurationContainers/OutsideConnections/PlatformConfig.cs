@@ -124,6 +124,72 @@ namespace TransportLinesManager.Data.Base.ConfigurationContainers.OutsideConnect
 
         private Vector3 StationPlatformPosition => NetManager.instance.m_lanes.m_buffer[VehicleLaneId].m_bezier.Position(.5f);
 
+        // Middle of the platform lane. Waiting passengers stand around this offset of the node's lane
+        // (HumanAI.GetTransportWaitPosition), and a train only loads passengers within 64 units of the
+        // node (LoadPassengers). With offset 0 they waited at the platform's end, were never picked up,
+        // kept the stop's wait at 255, and the station kept spawning trains.
+        private const byte PLATFORM_MIDDLE_OFFSET = 128;
+
+        // Spawn point of the station closest to this platform, used as the gate index like vanilla
+        // CreateConnectionLines does. DepotAI.CalculateSpawnPosition picks spawn point (gate % count).
+        private int FindNearestGate(ushort stationId)
+        {
+            ref Building station = ref BuildingManager.instance.m_buildings.m_buffer[stationId];
+            if (station.Info?.m_buildingAI is not TransportStationAI stationAI)
+            {
+                return 0;
+            }
+            var spawnPoints = stationAI.UseSecondaryTransportInfoForConnection() ? stationAI.m_spawnPoints2 : stationAI.m_spawnPoints;
+            if (spawnPoints == null || spawnPoints.Length == 0)
+            {
+                return 0;
+            }
+            var platformPosition = StationPlatformPosition;
+            int bestGate = 0;
+            float bestDistance = float.MaxValue;
+            for (int i = 0; i < spawnPoints.Length; i++)
+            {
+                float distance = (station.CalculatePosition(spawnPoints[i].m_position) - platformPosition).sqrMagnitude;
+                if (distance < bestDistance)
+                {
+                    bestDistance = distance;
+                    bestGate = i;
+                }
+            }
+            return bestGate;
+        }
+
+        // Sets the wait position and gate on nodes and segments made by this platform.
+        // Also fixes regional lines saved before this change. Run on the simulation thread.
+        public void FixConnectionNodes(ushort stationId)
+        {
+            if (!SimulationManager.exists || stationId == 0)
+            {
+                return;
+            }
+            NetManager instance = NetManager.instance;
+            int gate = FindNearestGate(stationId);
+            foreach (var conn in TargetOutsideConnections.Values)
+            {
+                if (conn == null)
+                {
+                    continue;
+                }
+                ref NetNode stationNode = ref instance.m_nodes.m_buffer[conn.m_nodeStation];
+                if (conn.m_nodeStation != 0 && (stationNode.m_flags & NetNode.Flags.Created) != 0 && stationNode.m_lane == PlatformLaneId)
+                {
+                    stationNode.m_laneOffset = PLATFORM_MIDDLE_OFFSET;
+                }
+                foreach (var segmentId in new[] { conn.m_segmentFromStationToOutsideConnection, conn.m_segmentFromVirtualToStation, conn.m_segmentFromOutsideConnectionToStation, conn.m_segmentStationToVirtual })
+                {
+                    if (segmentId != 0 && (instance.m_segments.m_buffer[segmentId].m_flags & NetSegment.Flags.Created) != 0)
+                    {
+                        instance.m_segments.m_buffer[segmentId].m_trafficLightState0 = (byte)gate;
+                    }
+                }
+            }
+        }
+
         private OutsideConnectionLineInfo CreateConnectionLines(ushort stationId, ushort outsideConnectionId)
         {
             ref Building stationBuilding = ref BuildingManager.instance.m_buildings.m_buffer[stationId];
@@ -142,6 +208,7 @@ namespace TransportLinesManager.Data.Base.ConfigurationContainers.OutsideConnect
                     }
                     instance.m_nodes.m_buffer[result.m_nodeStation].m_flags |= NetNode.Flags.Fixed;
                     instance.m_nodes.m_buffer[result.m_nodeStation].m_lane = PlatformLaneId;
+                    instance.m_nodes.m_buffer[result.m_nodeStation].m_laneOffset = PLATFORM_MIDDLE_OFFSET;
                     instance.m_nodes.m_buffer[result.m_nodeStation].m_maxWaitTime = 0;
                     instance.UpdateNode(result.m_nodeStation);
                     instance.m_nodes.m_buffer[result.m_nodeStation].m_nextBuildingNode = stationBuilding.m_netNode;
@@ -191,14 +258,15 @@ namespace TransportLinesManager.Data.Base.ConfigurationContainers.OutsideConnect
                 }
                 if (result.m_nodeStation != 0 && result.m_nodeOutsideConnection != 0)
                 {
+                    int gate = FindNearestGate(stationId);
                     if ((outsideConnectionBuilding.m_flags & Building.Flags.Incoming) != Building.Flags.None)
                     {
-                        if (outsideConnectionTSD.CreateConnectionSegment(out result.m_segmentFromStationToOutsideConnection, result.m_nodeStation, result.m_nodeOutsideConnection, 0))
+                        if (outsideConnectionTSD.CreateConnectionSegment(out result.m_segmentFromStationToOutsideConnection, result.m_nodeStation, result.m_nodeOutsideConnection, gate))
                         {
                             instance.m_segments.m_buffer[result.m_segmentFromStationToOutsideConnection].m_flags |= NetSegment.Flags.Untouchable;
                             instance.UpdateSegment(result.m_segmentFromStationToOutsideConnection);
                         }
-                        if (result.m_nodeVirtual != 0 && outsideConnectionTSD.CreateConnectionSegment(out result.m_segmentFromVirtualToStation, result.m_nodeVirtual, result.m_nodeStation, 0))
+                        if (result.m_nodeVirtual != 0 && outsideConnectionTSD.CreateConnectionSegment(out result.m_segmentFromVirtualToStation, result.m_nodeVirtual, result.m_nodeStation, gate))
                         {
                             instance.m_segments.m_buffer[result.m_segmentFromVirtualToStation].m_flags |= NetSegment.Flags.Untouchable;
                             instance.UpdateSegment(result.m_segmentFromVirtualToStation);
@@ -206,12 +274,12 @@ namespace TransportLinesManager.Data.Base.ConfigurationContainers.OutsideConnect
                     }
                     if ((outsideConnectionBuilding.m_flags & Building.Flags.Outgoing) != Building.Flags.None)
                     {
-                        if (outsideConnectionTSD.CreateConnectionSegment(out result.m_segmentFromOutsideConnectionToStation, result.m_nodeOutsideConnection, result.m_nodeStation, 0))
+                        if (outsideConnectionTSD.CreateConnectionSegment(out result.m_segmentFromOutsideConnectionToStation, result.m_nodeOutsideConnection, result.m_nodeStation, gate))
                         {
                             instance.m_segments.m_buffer[result.m_segmentFromOutsideConnectionToStation].m_flags |= NetSegment.Flags.Untouchable;
                             instance.UpdateSegment(result.m_segmentFromOutsideConnectionToStation);
                         }
-                        if (result.m_nodeVirtual != 0 && outsideConnectionTSD.CreateConnectionSegment(out result.m_segmentStationToVirtual, result.m_nodeStation, result.m_nodeVirtual, 0))
+                        if (result.m_nodeVirtual != 0 && outsideConnectionTSD.CreateConnectionSegment(out result.m_segmentStationToVirtual, result.m_nodeStation, result.m_nodeVirtual, gate))
                         {
                             instance.m_segments.m_buffer[result.m_segmentStationToVirtual].m_flags |= NetSegment.Flags.Untouchable;
                             instance.UpdateSegment(result.m_segmentStationToVirtual);

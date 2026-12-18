@@ -177,6 +177,16 @@ namespace TransportLinesManager
                     if (item.TlmManagedRegionalLines)
                     {
                         TransportLinesManagerMod.Controller.BuildingLines.SafeGet((ushort)(item.Id ?? 0));
+                        // Fix wait position and gate of regional platform nodes (also for older saves).
+                        ushort stationId = (ushort)(item.Id ?? 0);
+                        var platforms = item.PlatformMappings.Values.ToList();
+                        SimulationManager.instance.AddAction(() =>
+                        {
+                            foreach (var platform in platforms)
+                            {
+                                platform.FixConnectionNodes(stationId);
+                            }
+                        });
                         if (TLMFacade.Instance != null)
                         {
                             foreach (var plats in item.PlatformMappings.Values)
