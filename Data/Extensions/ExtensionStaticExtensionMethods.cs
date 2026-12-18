@@ -129,21 +129,55 @@ namespace TransportLinesManager.Data.Extensions
             var budgetEntries = TLMLineUtils.GetEffectiveExtensionForLine(lineId).GetBudgetsMultiplierForLine(lineId, profileTarget);
 
             int newIndex = budgetEntries.Count - 1;
+
+            // Copy counts and weights from the slot that covered the new entry's hour before it
+            // was added, so a new time slot doesn't drop a count mode line to 0 vehicles.
+            int sourceIndex = -1;
+            if (newIndex > 0)
+            {
+                int newHour = budgetEntries[newIndex].HourOfDay ?? 0;
+                int bestBefore = -1, bestHourBefore = -1, latest = -1, latestHour = -1;
+                for (int i = 0; i < newIndex; i++)
+                {
+                    int hour = budgetEntries[i].HourOfDay ?? 0;
+                    if (hour <= newHour && hour > bestHourBefore)
+                    {
+                        bestHourBefore = hour;
+                        bestBefore = i;
+                    }
+                    if (hour > latestHour)
+                    {
+                        latestHour = hour;
+                        latest = i;
+                    }
+                }
+                // No slot starts before the new hour: the last slot of the day wraps around midnight.
+                sourceIndex = bestBefore >= 0 ? bestBefore : latest;
+            }
+
+            string sourceKey = sourceIndex.ToString();
+            string newKey = newIndex.ToString();
             for (int i = 0; i < list.Count; i++)
             {
-                var count = new CountEntry
-                {
-                    TotalCount = 0
-                };
-                list[i].count[newIndex.ToString()] = count;
+                var asset = list[i];
+                asset.count ??= [];
+                asset.spawn_percent ??= [];
 
-                var spawnPercent = new SpawnPercentEntry
+                int totalCount = sourceIndex >= 0 && asset.count.TryGetValue(sourceKey, out var sourceCount) && sourceCount != null ? sourceCount.TotalCount : 0;
+                int percent = sourceIndex >= 0 && asset.spawn_percent.TryGetValue(sourceKey, out var sourcePercent) && sourcePercent != null ? sourcePercent.Value : 100;
+
+                asset.count[newKey] = new CountEntry
                 {
-                    Value = 100
+                    TotalCount = totalCount
                 };
-                list[i].spawn_percent[newIndex.ToString()] = spawnPercent;
+                asset.spawn_percent[newKey] = new SpawnPercentEntry
+                {
+                    Value = percent
+                };
+                list[i] = asset; // struct re-assign
             }
             SetAssetTransportListForLine(it, lineId, list);
+            TLMCountModeUtils.RebalanceAbsoluteCountsForLine(lineId, profileTarget);
         }
 
         public static void RemoveBudgetEntryByIndex<T>(this T it, ushort lineId, int indexToRemove)  where T : IAssetSelectorExtension

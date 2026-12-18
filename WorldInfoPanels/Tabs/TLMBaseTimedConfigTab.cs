@@ -288,7 +288,7 @@ namespace TransportLinesManager.WorldInfoPanels.Tabs
                 if(Config is TimeableList<BudgetEntryXml>)
                 {
                     Config.Add(DefaultEntry(lineId));
-                    extension.AddDefaultToNewBudgetEntry(lineId, TLMAssetSelectorTab.Instance.CurrentProfileTarget);
+                    extension.AddDefaultToNewBudgetEntry(lineId, ((object)this as UVMBudgetConfigTab)?.CurrentProfileTarget ?? TLMAssetSelectorTab.Instance.CurrentProfileTarget);
                     RebuildList();
                     UVMPublicTransportWorldInfoPanel.MarkDirty(typeof(UVMBudgetConfigTab));
                     TLMAssetSelectorTab.MarkDirty();
