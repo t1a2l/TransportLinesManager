@@ -65,7 +65,8 @@ namespace TransportLinesManager.Data.Managers
             IncrementInArray(lineId, ref m_linesDataLong, ref m_linesDataInt, (int)LineDataLong.INCOME, (int)LineDataLong.EXPENSE, (int)LineDataSmallInt.TOTAL_PASSENGERS, (int)LineDataSmallInt.TOURIST_PASSENGERS, (int)LineDataSmallInt.STUDENT_PASSENGERS, income, expense, ref citizenData);
             if (!citizenData.Equals(default))
             {
-                int idxW = ((((int)citizenData.WealthLevel * 5) + (int)Citizen.GetAgeGroup(citizenData.m_age)) << 1) + (int)Citizen.GetGender(citizenId);
+                // matches LineDataUshort: 15 male entries (wealth x age), then 15 female
+                int idxW = ((int)Citizen.GetGender(citizenId) * 15) + ((int)citizenData.WealthLevel * 5) + (int)Citizen.GetAgeGroup(citizenData.m_age);
                 m_linesDataUshort[(lineId * CYCLES_HISTORY_ARRAY_SIZE) + CYCLES_CURRENT_DATA_IDX][idxW]++;
             }
         }
