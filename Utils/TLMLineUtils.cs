@@ -1017,9 +1017,13 @@ namespace TransportLinesManager.Utils
                 {
                     yield break;
                 }
-                ushort stop = Singleton<TransportManager>.instance.m_lines.m_buffer[transportLine].m_stops;
+                ushort firstStop = Singleton<TransportManager>.instance.m_lines.m_buffer[transportLine].m_stops;
+                ushort stop = firstStop;
                 citizensCount = 0;
-                do
+                int stopCounter = 0;
+                // An incomplete line is not a loop: its last stop has no next stop (0),
+                // so stop at 0 instead of waiting to get back to the first stop.
+                while (stop != 0)
                 {
                     var citizensToBored = new List<ushort>();
                     DoWithEachPassengerWaiting(stop, (citizenId) => citizensToBored.Add(citizenId));
@@ -1029,7 +1033,11 @@ namespace TransportLinesManager.Utils
                     }
                     citizensCount += citizensToBored.Count;
                     stop = TransportLine.GetNextStop(stop);
-                } while (stop != Singleton<TransportManager>.instance.m_lines.m_buffer[transportLine].m_stops);
+                    if (stop == firstStop || ++stopCounter >= 32768)
+                    {
+                        break;
+                    }
+                }
                 simulationFrameStart = SimulationManager.instance.m_referenceFrameIndex;
             } while (citizensCount > 0 || !TLMTransportLineExtension.Instance.SafeGet(transportLine).IsZeroed);
         }
