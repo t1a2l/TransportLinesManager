@@ -368,6 +368,73 @@ namespace TransportLinesManager
             yield break;
         }
 
+        // Saves from before 14.6 can hold the selected vehicles only as names (AssetsList).
+        // Copy them into AssetTransportList so MigrateOldVehicleCountData can fill the slots.
+        public static void MigrateLegacyAssetLists()
+        {
+            int migrated = 0;
+
+            foreach (var lineCfg in TLMTransportLineExtension.Instance.Configurations.Values)
+            {
+                migrated += MigrateLegacyAssetList(lineCfg);
+            }
+
+            foreach (var tsd in TransportSystemDefinition.TransportInfoDict.Keys)
+            {
+                if (tsd.GetTransportExtension() is Data.Base.ConfigurationContainers.TLMTransportTypeConfigurations typeCfg)
+                {
+                    foreach (var prefixCfg in typeCfg.Configurations.Values)
+                    {
+                        migrated += MigrateLegacyAssetList(prefixCfg);
+                    }
+                }
+            }
+
+            LogUtils.DoWarnLog($"MigrateLegacyAssetLists: {migrated} vehicle selections restored");
+        }
+
+        private static int MigrateLegacyAssetList(Interfaces.IAssetSelectorStorage storage)
+        {
+            if (storage == null)
+            {
+                return 0;
+            }
+
+            // entries read from an older format can come back without a name: they can't spawn anything
+            storage.AssetTransportList ??= [];
+            storage.AssetTransportList.RemoveAll(a => string.IsNullOrEmpty(a.name));
+
+            if (storage.AssetList == null || storage.AssetList.Count == 0)
+            {
+                return 0;
+            }
+
+            if (storage.AssetTransportList.Count > 0)
+            {
+                return 0;
+            }
+
+            int count = 0;
+            foreach (string assetName in storage.AssetList)
+            {
+                VehicleInfo info = PrefabCollection<VehicleInfo>.FindLoaded(assetName ?? "");
+                if (info == null || storage.AssetTransportList.Any(a => a.name == assetName))
+                {
+                    continue;
+                }
+
+                storage.AssetTransportList.Add(new TransportAsset
+                {
+                    name = assetName,
+                    capacity = VehicleUtils.GetCapacity(info),
+                    count = [],
+                    spawn_percent = []
+                });
+                count++;
+            }
+            return count;
+        }
+
         public static void MigrateOldVehicleCountData()
         {
             LogUtils.DoLog($"MigrateOldVehicleCountData");
@@ -602,6 +669,7 @@ namespace TransportLinesManager
 
             if (metadata.DataVersion < DATA_VERSION_14_6)
             {
+                MigrateLegacyAssetLists();
                 MigrateOldVehicleCountData();
                 MigrateLegacyDefaultTicketPrice();
 
