@@ -72,6 +72,10 @@ namespace TransportLinesManager.WorldInfoPanels.Components.TLMVehicleSelector
                 dragHandle.width = PanelWidth - 35f;
                 dragHandle.height = TitleHeight;
 
+                // Come to the front when clicked or dragged, so the panel isn't stuck behind the line info panel.
+                eventMouseDown += (c, p) => BringToFront();
+                dragHandle.eventMouseDown += (c, p) => BringToFront();
+
                 // Close button.
                 UIButton closeButton = AddUIComponent<UIButton>();
                 closeButton.relativePosition = new Vector2(width - 35f, 2f);
@@ -160,8 +164,9 @@ namespace TransportLinesManager.WorldInfoPanels.Components.TLMVehicleSelector
             // Update button states.
             m_pasteButton.isEnabled = TLMAssetSelectorTab.HasAssetClipboard;
 
-            // Make sure we're visible if we're not already.
+            // Make sure we're visible if we're not already, and on top of the line info panel.
             Show();
+            BringToFront();
         }
 
         private void Paste()
