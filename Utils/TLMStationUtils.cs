@@ -111,9 +111,10 @@ namespace TransportLinesManager.Utils
                 // A zero value means this is not associated with a valid station building.
                 ushort currentStationBuildingId = GetStationBuilding(stopId, ss, excludeCargo, restrictToTransportType: true);
 
-                // Do not copy names between ordinary roadside stops.
-                // Shared naming is now only allowed inside one station building.
-                if (currentStationBuildingId != 0)
+                // Roadside stops (no station building) share a name only with other lines'
+                // stop nodes on the same lane, which is the same physical stop.
+                // Stops in a station share a name with any stop of the same station.
+                if (currentStationBuildingId != 0 || nn.m_lane != 0)
                 {
                     List<ushort> nearStops = StopSearchUtils.FindNearStops(location, nn.Info.GetService(), true, nearbyStopNameRadius, out _, out _);
 
@@ -153,6 +154,11 @@ namespace TransportLinesManager.Utils
 
                         // The critical check: proximity alone is not enough.
                         if (otherStationBuildingId != currentStationBuildingId)
+                        {
+                            continue;
+                        }
+
+                        if (currentStationBuildingId == 0 && otherStopNode.m_lane != nn.m_lane)
                         {
                             continue;
                         }
