@@ -75,10 +75,12 @@ namespace TransportLinesManager.WorldInfoPanels.Tabs
             m_autoAdjustAbsoluteCounts.isVisible = isAbsolute;
             m_autoAdjustAbsoluteCounts.isChecked = isAbsolute && lineExt.IsAutoAdjustAbsoluteCountsEnabled(lineID);
 
-            m_budgetProfileLabel?.relativePosition = new Vector3(0f, 0f);
-            m_budgetProfileDropdown?.relativePosition = new Vector3(90f, 0f);
+            m_budgetProfileLabel?.relativePosition = new Vector3(0f, 10f);
+            m_budgetProfileDropdown?.relativePosition = new Vector3(90f, 10f);
 
             m_isLoading = false;
+
+            UpdateWeekendBudgetUIState();
         }
 
         internal override List<Color> ColorOrder { get; } =
@@ -106,7 +108,7 @@ namespace TransportLinesManager.WorldInfoPanels.Tabs
                     return null;
                 }
 
-                return CurrentProfileTarget == ProfileTarget.Weekend ? (cfg.WeekendBudgetEntries ?? []) : cfg.BudgetEntries;
+                return CurrentProfileTarget == ProfileTarget.Weekend && cfg.UseSeparateWeekendProfile ? (cfg.WeekendBudgetEntries ?? []) : cfg.BudgetEntries;
             }
         }
 
@@ -139,10 +141,42 @@ namespace TransportLinesManager.WorldInfoPanels.Tabs
             m_budgetProfilePanel?.isVisible = enabled;
             m_budgetProfileLabel?.isVisible = enabled;
             m_budgetProfileDropdown?.isVisible = enabled;
-            m_budgetProfileDropdown?.isVisible = enabled;
 
-            m_budgetProfileLabel?.relativePosition = new Vector3(0f, 0f);
-            m_budgetProfileDropdown?.relativePosition = new Vector3(90f, 0f);
+            m_budgetProfileLabel?.relativePosition = new Vector3(0f, 10f);
+            m_budgetProfileDropdown?.relativePosition = new Vector3(90f, 10f);
+
+            RefreshProfileTexts(m_budgetProfileLabel, m_budgetProfileDropdown);
+
+            // a line without a weekend profile must not keep editing the weekend list of the previous line
+            if (!enabled && m_editingWeekendBudget)
+            {
+                m_editingWeekendBudget = false;
+                if (m_budgetProfileDropdown != null && m_budgetProfileDropdown.selectedIndex != 0)
+                {
+                    m_budgetProfileDropdown.selectedIndex = 0;
+                }
+                else
+                {
+                    RebuildList();
+                }
+            }
+        }
+
+        // Locale isn't ready when the tab is created, so the dropdown texts are set again here
+        internal static void RefreshProfileTexts(UILabel label, UIDropDown dropdown)
+        {
+            label?.text = Locale.Get("TLM_PROFILE");
+            if (dropdown != null)
+            {
+                string weekday = Locale.Get("TLM_PROFILE_WEEKDAY");
+                string weekend = Locale.Get("TLM_PROFILE_WEEKEND");
+                if (dropdown.items == null || dropdown.items.Length != 2 || dropdown.items[0] != weekday || dropdown.items[1] != weekend)
+                {
+                    int selected = dropdown.selectedIndex;
+                    dropdown.items = [weekday, weekend];
+                    dropdown.selectedIndex = selected < 0 ? 0 : selected;
+                }
+            }
         }
 
         public TimeableList<BudgetEntryXml> CloneBudgetEntries(TimeableList<BudgetEntryXml> src)
@@ -175,27 +209,24 @@ namespace TransportLinesManager.WorldInfoPanels.Tabs
         {
             MonoUtils.CreateUIElement(out m_budgetProfilePanel, parent.transform);
             m_budgetProfilePanel.name = "BudgetProfilePanel";
-            MonoUtils.LimitWidthAndBox(m_budgetProfilePanel, 370f);
             m_budgetProfilePanel.width = 370f;
-            m_budgetProfilePanel.height = 24f;
+            m_budgetProfilePanel.height = 34f;
             m_budgetProfilePanel.autoLayout = false;
 
             MonoUtils.CreateUIElement(out m_budgetProfileLabel, m_budgetProfilePanel.transform);
             m_budgetProfileLabel.name = "BudgetProfileLabel";
-            MonoUtils.LimitWidthAndBox(m_budgetProfileLabel, 370f);
             m_budgetProfileLabel.text = Locale.Get("TLM_PROFILE");
             m_budgetProfileLabel.textScale = 0.9f;
             m_budgetProfileLabel.autoSize = false;
             m_budgetProfileLabel.width = 90f;
             m_budgetProfileLabel.height = 24f;
-            m_budgetProfileLabel.relativePosition = new Vector3(0f, 0f);
+            m_budgetProfileLabel.relativePosition = new Vector3(0f, 10f);
             m_budgetProfileLabel.verticalAlignment = UIVerticalAlignment.Middle;
 
             var ddGo = Instantiate(UITemplateManager.GetAsGameObject(UIHelperExtension.kDropdownTemplate).GetComponent<UIPanel>().Find<UIDropDown>("Dropdown").gameObject, m_budgetProfilePanel.transform);
 
             m_budgetProfileDropdown = ddGo.GetComponent<UIDropDown>();
             m_budgetProfileDropdown.name = "BudgetProfileDropdown";
-            MonoUtils.LimitWidthAndBox(m_budgetProfileDropdown, 370f);
             m_budgetProfileDropdown.width = 140f;
             m_budgetProfileDropdown.height = 24f;
             m_budgetProfileDropdown.textScale = 0.85f;
@@ -209,7 +240,9 @@ namespace TransportLinesManager.WorldInfoPanels.Tabs
                 Locale.Get("TLM_PROFILE_WEEKEND")
             ];
             m_budgetProfileDropdown.selectedIndex = 0;
-            m_budgetProfileDropdown.relativePosition = new Vector3(90f, 0f);
+            m_budgetProfileDropdown.relativePosition = new Vector3(90f, 10f);
+            m_budgetProfileDropdown.forceZOrder = 999999999;
+            m_budgetProfileDropdown.listPosition = UIDropDown.PopupListPosition.Automatic;
             m_budgetProfileDropdown.eventSelectedIndexChanged += OnBudgetProfileChanged;
 
             UpdateWeekendBudgetUIState();

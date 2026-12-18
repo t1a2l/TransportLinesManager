@@ -40,6 +40,7 @@ namespace TransportLinesManager.WorldInfoPanels.Tabs
         {
             m_ticketPriceProfileLabel?.relativePosition = new Vector3(0f, 0f);
             m_ticketPriceProfileDropdown?.relativePosition = new Vector3(90f, 0f);
+            UpdateWeekendTicketPriceUIState();
         }
 
         public override float GetMaxSliderValue()
@@ -76,7 +77,7 @@ namespace TransportLinesManager.WorldInfoPanels.Tabs
                     return null;
                 }
 
-                return CurrentProfileTarget == ProfileTarget.Weekend ? (cfg.WeekendTicketPriceEntries ?? []) : cfg.TicketPriceEntries;
+                return CurrentProfileTarget == ProfileTarget.Weekend && cfg.UseSeparateWeekendProfile ? (cfg.WeekendTicketPriceEntries ?? []) : cfg.TicketPriceEntries;
             }
         }
 
@@ -112,6 +113,21 @@ namespace TransportLinesManager.WorldInfoPanels.Tabs
 
             m_ticketPriceProfileLabel?.relativePosition = new Vector3(0f, 0f);
             m_ticketPriceProfileDropdown?.relativePosition = new Vector3(90f, 0f);
+
+            UVMBudgetConfigTab.RefreshProfileTexts(m_ticketPriceProfileLabel, m_ticketPriceProfileDropdown);
+
+            if (!enabled && m_editingWeekendTicketPrice)
+            {
+                m_editingWeekendTicketPrice = false;
+                if (m_ticketPriceProfileDropdown != null && m_ticketPriceProfileDropdown.selectedIndex != 0)
+                {
+                    m_ticketPriceProfileDropdown.selectedIndex = 0;
+                }
+                else
+                {
+                    RebuildList();
+                }
+            }
         }
 
         public TimeableList<TicketPriceEntryXml> CloneTicketPriceEntries(TimeableList<TicketPriceEntryXml> src, ushort lineId)
@@ -176,6 +192,8 @@ namespace TransportLinesManager.WorldInfoPanels.Tabs
             ];
             m_ticketPriceProfileDropdown.selectedIndex = 0;
             m_ticketPriceProfileDropdown.relativePosition = new Vector3(90f, 0f);
+            m_ticketPriceProfileDropdown.forceZOrder = 999999999;
+            m_ticketPriceProfileDropdown.listPosition = UIDropDown.PopupListPosition.Automatic;
             m_ticketPriceProfileDropdown.eventSelectedIndexChanged += OnTicketPriceProfileChanged;
 
             UpdateWeekendTicketPriceUIState();

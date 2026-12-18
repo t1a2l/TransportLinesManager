@@ -311,6 +311,8 @@ namespace TransportLinesManager.WorldInfoPanels.Tabs
             ];
             m_budgetProfileDropdown.selectedIndex = 0;
             m_budgetProfileDropdown.relativePosition = new Vector3(95f, 0f);
+            m_budgetProfileDropdown.forceZOrder = 999999999;
+            m_budgetProfileDropdown.listPosition = UIDropDown.PopupListPosition.Automatic;
             m_budgetProfileDropdown.eventSelectedIndexChanged += OnBudgetProfileChanged;
 
             CreateScrollPanel();
@@ -578,11 +580,20 @@ namespace TransportLinesManager.WorldInfoPanels.Tabs
                 enabled = cfg?.UseSeparateWeekendProfile == true;
             }
 
+            m_budgetProfilePanel?.isVisible = enabled;
             m_budgetProfileLabel?.isVisible = enabled;
             m_budgetProfileDropdown?.isVisible = enabled;
 
             m_budgetProfileLabel?.relativePosition = new Vector3(5f, 0f);
             m_budgetProfileDropdown?.relativePosition = new Vector3(95f, 0f);
+
+            UVMBudgetConfigTab.RefreshProfileTexts(m_budgetProfileLabel, m_budgetProfileDropdown);
+
+            // back to weekday when this line has no weekend profile (the event refreshes the list)
+            if (!enabled && m_budgetProfileDropdown != null && m_budgetProfileDropdown.selectedIndex != 0)
+            {
+                m_budgetProfileDropdown.selectedIndex = 0;
+            }
         }
 
         private void UpdateAssetList(IBasicExtension config)
