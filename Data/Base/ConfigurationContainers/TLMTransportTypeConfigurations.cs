@@ -282,6 +282,14 @@ namespace TransportLinesManager.Data.Base.ConfigurationContainers
 
         public List<TransportAsset> GetBasicAssetListForLine(ushort lineId)
         {
+            if (lineId == 0)
+            {
+                if (m_basicAssetsListIntercity == null || m_basicAssetsListIntercity.Count == 0)
+                {
+                    LoadBasicAssetsInterCity();
+                }
+                return m_basicAssetsListIntercity;
+            }
             if (m_basicAssetsList == null)
             {
                 LoadBasicAssets();

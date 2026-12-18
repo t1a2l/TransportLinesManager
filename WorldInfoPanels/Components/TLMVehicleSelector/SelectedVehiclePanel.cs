@@ -95,9 +95,8 @@ namespace TransportLinesManager.WorldInfoPanels.Components.TLMVehicleSelector
 
                 if (connection == null)
                 {
-                    LogUtils.DoErrorLog($"No regional connection resolved for line {lineId}");
-
-                    selectedAssets = [];
+                    // Vanilla intercity line: shared intercity list (line 0).
+                    selectedAssets = GetAssetExtension(lineId, fromBuilding, tsd).GetAssetTransportListForLine(0) ?? [];
                 }
                 else
                 {

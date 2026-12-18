@@ -81,10 +81,11 @@ namespace TransportLinesManager.WorldInfoPanels.Components.TLMVehicleSelector
 
             CurrentRegionalConnection = null;
 
-            if (fromBuilding && !SetRegionalConnection(lineId))
+            // TLM-managed regional lines have their own list. Vanilla intercity lines
+            // (no TLM platform config) keep using the shared intercity list.
+            if (fromBuilding)
             {
-                Close();
-                return;
+                SetRegionalConnection(lineId);
             }
 
             // Set the target.
@@ -132,7 +133,7 @@ namespace TransportLinesManager.WorldInfoPanels.Components.TLMVehicleSelector
             
             if (stationData == null || !stationData.TryGetRegionalConnection(lineId, out _, out OutsideConnectionLineInfo connection))
             {
-                LogUtils.DoErrorLog("Could not resolve regional vehicle target: station={0}; line={1}", stationBuildingId, lineId);
+                LogUtils.DoLog("No TLM regional connection, using shared intercity list: station={0}; line={1}", stationBuildingId, lineId);
                 return false;
             }
 

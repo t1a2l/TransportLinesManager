@@ -264,7 +264,10 @@ namespace TransportLinesManager.WorldInfoPanels.Components.TLMVehicleSelector
         {
             if (FromBuilding)
             {
-                return LinePanelManager.CurrentRegionalConnection.GetAssetTransportList();
+                var connection = LinePanelManager.CurrentRegionalConnection;
+                return connection != null
+                    ? connection.GetAssetTransportList()
+                    : [.. GetAssetExtension().GetAssetTransportListForLine(0) ?? []];
             }
 
             return GetAssetExtension().GetAssetTransportListForLine(CurrentLine) ?? [];
@@ -274,7 +277,16 @@ namespace TransportLinesManager.WorldInfoPanels.Components.TLMVehicleSelector
         {
             if (FromBuilding)
             {
-                LinePanelManager.CurrentRegionalConnection.SetAssetTransportList(assets);
+                var connection = LinePanelManager.CurrentRegionalConnection;
+                if (connection != null)
+                {
+                    connection.SetAssetTransportList(assets);
+                }
+                else
+                {
+                    // Vanilla intercity line: shared intercity list (line 0).
+                    GetAssetExtension().SetAssetTransportListForLine(0, assets ?? []);
+                }
                 return;
             }
 

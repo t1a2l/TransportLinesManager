@@ -1,8 +1,10 @@
 ﻿using System;
+using System.Linq;
 using ColossalFramework;
 using ColossalFramework.Math;
 using HarmonyLib;
 using Commons.Utils;
+using TransportLinesManager.Data.DataContainers;
 using TransportLinesManager.Data.Tsd;
 using TransportLinesManager.Utils;
 using UnityEngine;
@@ -27,7 +29,7 @@ namespace TransportLinesManager.Overrides
 			TransportInfo transportInfo = (!__instance.UseSecondaryTransportInfoForConnection()) ? __instance.m_transportInfo : __instance.m_secondaryTransportInfo;
 			if (transportInfo != null && FindConnectionVehicle(__instance, ref buildingData, startStop, 3000f) == 0)
 			{
-				VehicleInfo vehicleInfo = (__instance.m_overrideVehicleClass is null) ? TryGetRandomVehicleStation(Singleton<VehicleManager>.instance, ref Singleton<SimulationManager>.instance.m_randomizer, __instance.m_transportLineInfo.m_class.m_service, __instance.m_transportLineInfo.m_class.m_subService, __instance.m_transportLineInfo.m_class.m_level, transportInfo.m_vehicleType) : TryGetRandomVehicleStation(Singleton<VehicleManager>.instance, ref Singleton<SimulationManager>.instance.m_randomizer, __instance.m_overrideVehicleClass.m_service, __instance.m_overrideVehicleClass.m_subService, __instance.m_overrideVehicleClass.m_level, transportInfo.m_vehicleType);
+				VehicleInfo vehicleInfo = GetRegionalLineModel(startStop, transportInfo.m_vehicleType) ?? ((__instance.m_overrideVehicleClass is null) ? TryGetRandomVehicleStation(Singleton<VehicleManager>.instance, ref Singleton<SimulationManager>.instance.m_randomizer, __instance.m_transportLineInfo.m_class.m_service, __instance.m_transportLineInfo.m_class.m_subService, __instance.m_transportLineInfo.m_class.m_level, transportInfo.m_vehicleType) : TryGetRandomVehicleStation(Singleton<VehicleManager>.instance, ref Singleton<SimulationManager>.instance.m_randomizer, __instance.m_overrideVehicleClass.m_service, __instance.m_overrideVehicleClass.m_subService, __instance.m_overrideVehicleClass.m_level, transportInfo.m_vehicleType));
 				if (vehicleInfo != null)
 				{
 					ushort num = FindConnectionBuilding(__instance, startStop);
@@ -78,7 +80,7 @@ namespace TransportLinesManager.Overrides
 			TransportInfo transportInfo = (!__instance.UseSecondaryTransportInfoForConnection()) ? __instance.m_transportInfo : __instance.m_secondaryTransportInfo;
 			if (__instance.m_transportLineInfo != null && FindConnectionVehicle(__instance, ref buildingData, startStop, 3000f) == 0)
 			{
-				VehicleInfo vehicleInfo = (__instance.m_overrideVehicleClass == null) ? TryGetRandomVehicleStation(Singleton<VehicleManager>.instance, ref Singleton<SimulationManager>.instance.m_randomizer, __instance.m_transportLineInfo.m_class.m_service, __instance.m_transportLineInfo.m_class.m_subService, __instance.m_transportLineInfo.m_class.m_level, transportInfo.m_vehicleType) : TryGetRandomVehicleStation(Singleton<VehicleManager>.instance, ref Singleton<SimulationManager>.instance.m_randomizer, __instance.m_overrideVehicleClass.m_service, __instance.m_overrideVehicleClass.m_subService, __instance.m_overrideVehicleClass.m_level, transportInfo.m_vehicleType);
+				VehicleInfo vehicleInfo = GetRegionalLineModel(startStop, transportInfo.m_vehicleType) ?? ((__instance.m_overrideVehicleClass == null) ? TryGetRandomVehicleStation(Singleton<VehicleManager>.instance, ref Singleton<SimulationManager>.instance.m_randomizer, __instance.m_transportLineInfo.m_class.m_service, __instance.m_transportLineInfo.m_class.m_subService, __instance.m_transportLineInfo.m_class.m_level, transportInfo.m_vehicleType) : TryGetRandomVehicleStation(Singleton<VehicleManager>.instance, ref Singleton<SimulationManager>.instance.m_randomizer, __instance.m_overrideVehicleClass.m_service, __instance.m_overrideVehicleClass.m_subService, __instance.m_overrideVehicleClass.m_level, transportInfo.m_vehicleType));
 				if (vehicleInfo != null)
 				{
 					Array16<Vehicle> vehicles = Singleton<VehicleManager>.instance.m_vehicles;
@@ -201,6 +203,45 @@ namespace TransportLinesManager.Overrides
                 }
             }
         }
+
+		// Model from the asset list of a TLM-managed regional line whose stop is stopId.
+		// Returns null for vanilla intercity lines or an empty list, so the shared intercity list is used.
+		private static VehicleInfo GetRegionalLineModel(ushort stopId, VehicleInfo.VehicleType vehicleType)
+		{
+			try
+			{
+				foreach (var buildingConfig in TLMBuildingDataContainer.Instance.GetAvailableEntries())
+				{
+					if (buildingConfig == null || !buildingConfig.TlmManagedRegionalLines)
+					{
+						continue;
+					}
+					foreach (var platform in buildingConfig.PlatformMappings.Values)
+					{
+						foreach (var connection in platform.TargetOutsideConnections.Values)
+						{
+							if (connection == null || (connection.m_nodeStation != stopId && connection.m_nodeOutsideConnection != stopId && connection.m_nodeVirtual != stopId))
+							{
+								continue;
+							}
+							var assets = connection.AssetTransportList;
+							if (assets == null || assets.Count == 0)
+							{
+								return null;
+							}
+							var info = VehicleUtils.GetRandomModel(assets.Select(a => a.name).Where(n => !string.IsNullOrEmpty(n)).ToList(), out _);
+							return info != null && (info.m_vehicleType & vehicleType) != 0 ? info : null;
+						}
+					}
+				}
+			}
+			catch (Exception e)
+			{
+				// The UI thread may change the lists while we read them; fall back to the shared list.
+				LogUtils.DoLog($"GetRegionalLineModel failed for stop {stopId}: {e.Message}");
+			}
+			return null;
+		}
 
 		private static VehicleInfo TryGetRandomVehicleStation(VehicleManager vm, ref Randomizer r, ItemClass.Service service, ItemClass.SubService subService, ItemClass.Level level, VehicleInfo.VehicleType type)
         {

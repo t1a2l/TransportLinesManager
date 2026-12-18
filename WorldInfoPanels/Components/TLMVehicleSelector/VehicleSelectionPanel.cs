@@ -131,18 +131,14 @@ namespace TransportLinesManager.WorldInfoPanels.Components.TLMVehicleSelector
 
                 if (connection == null)
                 {
-                    LogUtils.DoErrorLog($"No regional connection resolved for line {lineId}");
-
-                    VehicleList.Data = new FastList<object>
-                    {
-                        m_buffer = [],
-                        m_size = 0,
-                    };
-                    return;
+                    // Vanilla intercity line: shared intercity list (line 0).
+                    selectedAssets = extension.GetAssetTransportListForLine(0) ?? [];
                 }
-
-                connection.AssetTransportList ??= [];
-                selectedAssets = connection.AssetTransportList;
+                else
+                {
+                    connection.AssetTransportList ??= [];
+                    selectedAssets = connection.AssetTransportList;
+                }
             }
             else
             {
