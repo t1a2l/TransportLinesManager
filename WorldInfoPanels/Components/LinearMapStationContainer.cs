@@ -172,11 +172,7 @@ namespace TransportLinesManager.WorldInfoPanels.Components
             dist.text = distance;
             UpdateConnectionPanel();
             UpdateTerminalStatus();
-            uibutton.tooltip = m_fromBuilding || !TransportSystemDefinition.FromLineId(m_lineId, m_fromBuilding).CanHaveTerminals()
-                ? ""
-                : m_stopId == TransportManager.instance.m_lines.m_buffer[m_lineId].m_stops
-                    ? Locale.Get("TLM_FIRSTSTOPALWAYSTERMINAL")
-                    : Locale.Get("TLM_RIGHTCLICKSETTERMINAL");
+            uibutton.tooltip = GetTerminalTooltip();
         }
 
 
@@ -213,13 +209,13 @@ namespace TransportLinesManager.WorldInfoPanels.Components
                     uibutton.color = Color.white;
                     uilabel.text = "";
                     uilabel.suffix = "";
-                    uibutton.tooltip = "";
+                    uibutton.tooltip = GetTerminalTooltip();
                     break;
                 case MapMode.CONNECTIONS:
                     uibutton.color = Color.white;
                     uilabel.text = "";
                     uilabel.suffix = "";
-                    uibutton.tooltip = "";
+                    uibutton.tooltip = GetTerminalTooltip();
                     break;
                 case MapMode.EARNINGS_ALL_TIME:
                     TLMTransportLineStatusesManager.instance.GetStopIncome(m_stopId, out long income);
@@ -237,6 +233,12 @@ namespace TransportLinesManager.WorldInfoPanels.Components
         }
 
         private LineType GetLineType() => UVMPublicTransportWorldInfoPanel.GetLineType(m_lineId, m_fromBuilding);
+
+        private string GetTerminalTooltip() => m_fromBuilding || !TransportSystemDefinition.FromLineId(m_lineId, m_fromBuilding).CanHaveTerminals()
+            ? ""
+            : m_stopId == TransportManager.instance.m_lines.m_buffer[m_lineId].m_stops
+                ? Locale.Get("TLM_FIRSTSTOPALWAYSTERMINAL")
+                : Locale.Get("TLM_RIGHTCLICKSETTERMINAL");
 
         private void UpdateTerminalStatus() => uibutton.normalBgSprite =
                               !m_fromBuilding && TransportSystemDefinition.FromLineId(m_lineId, m_fromBuilding).CanHaveTerminals() && (m_stopId == Singleton<TransportManager>.instance.m_lines.m_buffer[m_lineId].m_stops || TLMStopDataContainer.Instance.SafeGet(m_stopId).IsTerminal)
