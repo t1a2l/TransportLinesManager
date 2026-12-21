@@ -54,6 +54,7 @@ namespace TransportLinesManager.WorldInfoPanels
             __instance.component.width = 800;
 
             BindComponents(__instance);
+            CreateDragHandle(__instance);
 
             SetNameFieldProperties();
 
@@ -95,6 +96,55 @@ namespace TransportLinesManager.WorldInfoPanels
             m_obj.m_vehicleType.size = new Vector2(32, 22);
             m_obj.m_deleteButton = __instance.Find<UIButton>("DeleteLine");
         }
+
+        #region Panel position
+        // Vanilla pins the panel to the line every frame (WorldInfoPanel.UpdatePosition), which undoes any drag.
+        // Keep the pinning, and remember how far the player dragged the panel from its pinned spot.
+        private static Vector3 m_dragOffset;
+        private static Vector3 m_positionBeforeUpdate;
+        private static bool m_dragging;
+
+        // Drag by the header strip. Sent to back so the name field and buttons still get their clicks.
+        private static void CreateDragHandle(PublicTransportWorldInfoPanel __instance)
+        {
+            UIComponent panel = __instance.component;
+            UIDragHandle dragHandle = MonoUtils.CreateDragHandle(panel, panel, 40);
+            dragHandle.SendToBack();
+            dragHandle.eventMouseDown += (c, p) => m_dragging = true;
+            dragHandle.eventMouseUp += (c, p) => m_dragging = false;
+            panel.eventVisibilityChanged += (c, visible) =>
+            {
+                if (c == panel && visible)
+                {
+                    m_dragOffset = Vector3.zero;
+                    m_dragging = false;
+                }
+            };
+        }
+
+        public static bool IsOwnPanel(WorldInfoPanel panel) => m_obj?.origInstance != null && ReferenceEquals(panel, m_obj.origInstance);
+
+        public static void BeforeUpdatePosition() => m_positionBeforeUpdate = m_obj.origInstance.component.relativePosition;
+
+        public static void AfterUpdatePosition()
+        {
+            UIComponent panel = m_obj.origInstance.component;
+            Vector3 pinned = panel.relativePosition;
+            if (m_dragging)
+            {
+                m_dragOffset = m_positionBeforeUpdate - pinned;
+            }
+            if (m_dragOffset == Vector3.zero)
+            {
+                return;
+            }
+            Vector2 screen = panel.parent != null ? panel.parent.size : panel.GetUIView().GetScreenResolution();
+            Vector3 position = pinned + m_dragOffset;
+            position.x = Mathf.Clamp(position.x, 0, Mathf.Max(0, screen.x - panel.width));
+            position.y = Mathf.Clamp(position.y, 0, Mathf.Max(0, screen.y - panel.height));
+            panel.relativePosition = position;
+        }
+        #endregion
 
         private static void DestroyNotUsed(PublicTransportWorldInfoPanel __instance)
         {

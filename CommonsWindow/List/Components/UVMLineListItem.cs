@@ -96,6 +96,8 @@ namespace TransportLinesManager.CommonsWindow.List.Components
                     Vector3 position = Singleton<NetManager>.instance.m_nodes.m_buffer[Singleton<TransportManager>.instance.m_lines.m_buffer[LineID].m_stops].m_position;
                     InstanceID iid = InstanceID.Empty;
                     iid.TransportLine = LineID;
+                    // The panel is pinned to this point on screen, so bring the camera there first.
+                    ToolsModifierControl.cameraController.SetTarget(InstanceID.Empty, position, false);
                     WorldInfoPanel.Show<PublicTransportWorldInfoPanel>(position, iid);
                 }
                 else

@@ -18,5 +18,25 @@ namespace TransportLinesManager.Overrides
             return true;
         }
 
+        [HarmonyPatch(typeof(WorldInfoPanel), "UpdatePosition")]
+        [HarmonyPrefix]
+        public static void PreUpdatePosition(WorldInfoPanel __instance)
+        {
+            if (UVMPublicTransportWorldInfoPanel.IsOwnPanel(__instance))
+            {
+                UVMPublicTransportWorldInfoPanel.BeforeUpdatePosition();
+            }
+        }
+
+        [HarmonyPatch(typeof(WorldInfoPanel), "UpdatePosition")]
+        [HarmonyPostfix]
+        public static void PostUpdatePosition(WorldInfoPanel __instance)
+        {
+            if (UVMPublicTransportWorldInfoPanel.IsOwnPanel(__instance))
+            {
+                UVMPublicTransportWorldInfoPanel.AfterUpdatePosition();
+            }
+        }
+
 	}
 }
